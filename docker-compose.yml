@@ -1,0 +1,42 @@
+services:
+  valve-extractor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: valve-extractor:latest
+    container_name: valve-extractor
+    restart: unless-stopped
+    ports:
+      - "8098:8000"
+
+    environment:
+      # ── LLM 配置 (必填) ────────────────────────────────────────────────
+      # 推荐使用 .env 文件覆盖，不要把 key 写在此处
+      - LLM_API_KEY=${LLM_API_KEY}
+      - LLM_BASE_URL=${LLM_BASE_URL:-https://api.deepseek.com/v1}
+      - LLM_MODEL=${LLM_MODEL:-deepseek-v4-flash}
+      - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0.1}
+      # deepseek-v4 为推理模型, 需给足输出预算, 否则推理占满导致正式输出为空
+      - LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-32768}
+      # 优先请求接口原生 JSON；不支持的兼容服务会自动回退
+      - LLM_JSON_MODE=${LLM_JSON_MODE:-true}
+      # 一页/工作表一请求，避免多个规格书页的 JSON 输出被服务端截断
+      - LLM_CHUNK_MAX_RECORDS=${LLM_CHUNK_MAX_RECORDS:-1}
+      - LLM_CHUNK_CONCURRENCY=${LLM_CHUNK_CONCURRENCY:-4}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+
+    volumes:
+      # 持久化上传文件和输出结果
+      - ./uploads:/app/uploads
+      - ./output:/app/output
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  valve_output:
+    driver: local

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>阀门信息智能提取系统</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:   #1a6fc4;
+      --blue-d: #0f5099;
+      --green:  #18a058;
+      --red:    #d03050;
+      --yellow: #f0a020;
+      --bg:     #f4f6f9;
+      --card:   #ffffff;
+      --border: #e0e4ec;
+      --text:   #1a1e2e;
+      --muted:  #6b7280;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    .page { max-width: 860px; margin: 0 auto; }
+
+    /* Header */
+    .header { text-align: center; margin-bottom: 36px; }
+    .header h1 { font-size: 26px; font-weight: 700; color: var(--blue); margin-bottom: 6px; }
+    .header p  { color: var(--muted); font-size: 14px; }
+
+    /* Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--blue);
+      flex-shrink: 0;
+    }
+
+    /* Drop Zone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: var(--blue);
+      background: #f0f6ff;
+    }
+    .dropzone input[type=file] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer;
+      width: 100%; height: 100%;
+    }
+    .dropzone .icon { font-size: 44px; margin-bottom: 12px; }
+    .dropzone .hint { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .dropzone .sub  { font-size: 13px; color: var(--muted); }
+
+    /* File list */
+    .file-list { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .file-item {
+      display: flex; align-items: center; gap: 10px;
+      background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px;
+      font-size: 13px;
+    }
+    .file-item .fname { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-item .fsize { color: var(--muted); flex-shrink: 0; }
+    .file-item .del-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 16px; padding: 0 2px;
+      line-height: 1;
+    }
+    .file-item .del-btn:hover { color: var(--red); }
+    .file-icon { font-size: 20px; flex-shrink: 0; }
+
+    /* Submit button */
+    .btn-submit {
+      width: 100%; margin-top: 20px;
+      padding: 13px;
+      background: var(--blue);
+      color: #fff;
+      border: none; border-radius: 8px;
+      font-size: 15px; font-weight: 600;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .btn-submit:hover:not(:disabled) { background: var(--blue-d); }
+    .btn-submit:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Status card */
+    #status-card { display: none; }
+
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 20px;
+      font-size: 13px; font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .status-badge.pending    { background: #fff7e6; color: var(--yellow); }
+    .status-badge.processing { background: #e8f0fe; color: var(--blue); }
+    .status-badge.done       { background: #e8f8f0; color: var(--green); }
+    .status-badge.failed     { background: #fdecea; color: var(--red); }
+
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .progress-msg { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+    .progress-detail { font-size: 12px; color: #8a96a3; min-height: 18px; }
+    .valve-count  { font-size: 14px; font-weight: 600; color: var(--text); }
+
+    /* Progress bar */
+    .progress-bar-wrap {
+      background: var(--border);
+      border-radius: 4px; height: 6px; margin: 14px 0;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%; border-radius: 4px;
+      background: var(--blue);
+      transition: width .4s ease;
+    }
+    .progress-bar.done { background: var(--green); }
+
+    /* Download links */
+    .download-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .dl-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 16px;
+      background: #f0f6ff; border: 1px solid #c8daf8;
+      border-radius: 8px; text-decoration: none;
+      color: var(--blue); font-size: 14px; font-weight: 500;
+      transition: background .15s;
+    }
+    .dl-btn:hover { background: #deeaff; }
+    .dl-btn .dl-icon { font-size: 20px; }
+    .dl-btn .dl-fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+
+    /* Error box */
+    .error-box {
+      background: #fdecea; border: 1px solid #f5b8b8;
+      border-radius: 8px; padding: 14px 16px;
+      font-size: 13px; color: var(--red); margin-top: 12px;
+    }
+
+    /* New task button */
+    .btn-new {
+      margin-top: 16px; padding: 10px 24px;
+      background: none; border: 1.5px solid var(--blue);
+      border-radius: 8px; color: var(--blue);
+      font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: background .15s;
+    }
+    .btn-new:hover { background: #f0f6ff; }
+
+    /* Tips */
+    .tips { font-size: 12px; color: var(--muted); margin-top: 12px; line-height: 1.8; }
+    .tips span { display: block; }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>阀门信息智能提取系统</h1>
+    <p>上传阀门规格书或清单（PDF / Excel），自动提取技术参数，输出结构化结果</p>
+  </div>
+
+  <!-- Upload card -->
+  <div class="card" id="upload-card">
+    <div class="card-title"><span class="dot"></span>上传文档</div>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="file-input" multiple accept=".pdf,.xlsx,.xls" />
+      <div class="icon">📂</div>
+      <div class="hint">点击选择文件，或拖拽至此处</div>
+      <div class="sub">支持 PDF、Excel (.xlsx / .xls)，单文件最大 50 MB</div>
+    </div>
+
+    <div class="file-list" id="file-list"></div>
+
+    <button class="btn-submit" id="submit-btn" disabled>开始提取</button>
+
+    <div class="tips">
+      <span>🔒 本系统不收集、不留存任何用户数据与信息，上传文件仅用于本次提取处理</span>
+      <span>💡 提取完成后可下载 Excel 汇总表和 JSON 格式结果</span>
+    </div>
+  </div>
+
+  <!-- Status card -->
+  <div class="card" id="status-card">
+    <div class="card-title"><span class="dot"></span>处理状态</div>
+
+    <div id="status-badge" class="status-badge pending">
+      <span id="status-icon">⏳</span>
+      <span id="status-text">等待中</span>
+    </div>
+
+    <div class="progress-msg" id="progress-msg">-</div>
+    <div class="progress-detail" id="progress-detail"></div>
+    <div class="valve-count" id="valve-count"></div>
+
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progress-bar" style="width:5%"></div>
+    </div>
+
+    <div class="download-list" id="download-list"></div>
+    <div class="error-box" id="error-box" style="display:none"></div>
+
+    <button class="btn-new" id="new-task-btn" style="display:none">+ 新建提取任务</button>
+  </div>
+
+  <footer style="text-align:center; color:#9aa; font-size:12px; margin-top:22px; line-height:1.7;">
+    <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener" style="color:#7a8; text-decoration:none;">AGPL-3.0</a>
+  </footer>
+
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────
+let selectedFiles = [];
+let currentJobId  = null;
+let pollTimer     = null;
+
+// ─── Elements ─────────────────────────────────────────────────────────────
+const dropzone    = document.getElementById('dropzone');
+const fileInput   = document.getElementById('file-input');
+const fileList    = document.getElementById('file-list');
+const submitBtn   = document.getElementById('submit-btn');
+const uploadCard  = document.getElementById('upload-card');
+const statusCard  = document.getElementById('status-card');
+const statusBadge = document.getElementById('status-badge');
+const statusIcon  = document.getElementById('status-icon');
+const statusText  = document.getElementById('status-text');
+const progressMsg = document.getElementById('progress-msg');
+const progressDetail = document.getElementById('progress-detail');
+const valveCount  = document.getElementById('valve-count');
+const progressBar = document.getElementById('progress-bar');
+const downloadList= document.getElementById('download-list');
+const errorBox    = document.getElementById('error-box');
+const newTaskBtn  = document.getElementById('new-task-btn');
+
+// ─── File selection ────────────────────────────────────────────────────────
+fileInput.addEventListener('change', () => addFiles([...fileInput.files]));
+
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  addFiles([...e.dataTransfer.files]);
+});
+
+function addFiles(newFiles) {
+  newFiles.forEach(f => {
+    const ext = f.name.split('.').pop().toLowerCase();
+    if (!['pdf','xlsx','xls'].includes(ext)) {
+      alert(`不支持的文件类型: ${f.name}`);
+      return;
+    }
+    if (f.size > 50 * 1024 * 1024) {
+      alert(`文件过大 (最大50MB): ${f.name}`);
+      return;
+    }
+    if (!selectedFiles.find(x => x.name === f.name && x.size === f.size)) {
+      selectedFiles.push(f);
+    }
+  });
+  renderFileList();
+  fileInput.value = '';
+}
+
+function removeFile(idx) {
+  selectedFiles.splice(idx, 1);
+  renderFileList();
+}
+
+function renderFileList() {
+  fileList.innerHTML = '';
+  selectedFiles.forEach((f, i) => {
+    const ext  = f.name.split('.').pop().toLowerCase();
+    const icon = ext === 'pdf' ? '📄' : '📊';
+    const size = f.size < 1024*1024
+      ? (f.size/1024).toFixed(1) + ' KB'
+      : (f.size/1024/1024).toFixed(1) + ' MB';
+    const div = document.createElement('div');
+    div.className = 'file-item';
+    div.innerHTML = `
+      <span class="file-icon">${icon}</span>
+      <span class="fname" title="${f.name}">${f.name}</span>
+      <span class="fsize">${size}</span>
+      <button class="del-btn" title="移除" onclick="removeFile(${i})">✕</button>
+    `;
+    fileList.appendChild(div);
+  });
+  submitBtn.disabled = selectedFiles.length === 0;
+}
+
+// ─── Submit ───────────────────────────────────────────────────────────────
+submitBtn.addEventListener('click', async () => {
+  if (!selectedFiles.length) return;
+  submitBtn.disabled = true;
+  submitBtn.textContent = '正在上传...';
+
+  const form = new FormData();
+  selectedFiles.forEach(f => form.append('files', f));
+
+  try {
+    const res  = await fetch('/api/extract', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '上传失败');
+
+    currentJobId = data.job_id;
+    showStatusCard();
+    startPolling();
+  } catch (err) {
+    alert('上传失败: ' + err.message);
+    submitBtn.disabled = false;
+    submitBtn.textContent = '开始提取';
+  }
+});
+
+// ─── Status polling ────────────────────────────────────────────────────────
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(pollStatus, 2000);
+  pollStatus();
+}
+
+async function pollStatus() {
+  if (!currentJobId) return;
+  try {
+    const res  = await fetch(`/api/job/${currentJobId}`);
+    const data = await res.json();
+    updateStatusUI(data);
+    if (data.status === 'done' || data.status === 'failed') {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  } catch (e) {
+    console.error('轮询失败', e);
+  }
+}
+
+function updateStatusUI(data) {
+  const { status, progress_msg, progress_percent, current_file, total_files,
+    current_chunk, total_chunks, valve_count, downloads, error } = data;
+
+  // Badge
+  statusBadge.className = `status-badge ${status}`;
+  const map = {
+    pending:    ['⏳', '等待处理'],
+    processing: ['<span class="spinner"></span>', '处理中'],
+    done:       ['✅', '提取完成'],
+    failed:     ['❌', '处理失败'],
+  };
+  const [icon, label] = map[status] || ['❓', status];
+  statusIcon.innerHTML = icon;
+  statusText.textContent = label;
+
+  // Progress
+  progressMsg.textContent = progress_msg || '-';
+  const detail = [];
+  if (status === 'processing' && Number.isFinite(progress_percent)) detail.push(`进度 ${progress_percent}%`);
+  if (current_file && total_files) detail.push(`文件 ${current_file}/${total_files}`);
+  if (current_chunk && total_chunks) detail.push(`LLM 分块 ${current_chunk}/${total_chunks}`);
+  progressDetail.textContent = detail.join('　·　');
+  if (valve_count > 0) {
+    valveCount.textContent = `共提取到 ${valve_count} 台阀门`;
+  }
+
+  // Bar
+  const pct = status === 'processing' && Number.isFinite(progress_percent)
+    ? Math.max(1, Math.min(99, progress_percent))
+    : ({ pending: 5, done: 100, failed: 100 }[status] || 5);
+  progressBar.style.width = pct + '%';
+  progressBar.className = `progress-bar${status === 'done' ? ' done' : ''}`;
+
+  // Downloads
+  downloadList.innerHTML = '';
+  if (downloads && downloads.length) {
+    downloads.forEach(dl => {
+      const isExcel = dl.url.includes('/excel');
+      const a = document.createElement('a');
+      a.className = 'dl-btn';
+      a.href = dl.url;
+      a.download = dl.filename;
+      a.innerHTML = `
+        <span class="dl-icon">${isExcel ? '📊' : '📋'}</span>
+        <span>${dl.label}</span>
+        <span class="dl-fname">${dl.filename}</span>
+        <span>⬇</span>
+      `;
+      downloadList.appendChild(a);
+    });
+  }
+
+  // Error
+  if (error) {
+    errorBox.style.display = 'block';
+    errorBox.textContent = '错误详情: ' + error;
+  }
+
+  // New task button
+  if (status === 'done' || status === 'failed') {
+    newTaskBtn.style.display = 'block';
+  }
+}
+
+// ─── UI helpers ───────────────────────────────────────────────────────────
+function showStatusCard() {
+  uploadCard.style.display  = 'none';
+  statusCard.style.display  = 'block';
+  downloadList.innerHTML    = '';
+  errorBox.style.display    = 'none';
+  newTaskBtn.style.display  = 'none';
+  valveCount.textContent    = '';
+  progressDetail.textContent = '';
+  progressBar.style.width   = '5%';
+  progressBar.className     = 'progress-bar';
+}
+
+newTaskBtn.addEventListener('click', () => {
+  selectedFiles  = [];
+  currentJobId   = null;
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  renderFileList();
+  submitBtn.textContent = '开始提取';
+  submitBtn.disabled    = true;
+  uploadCard.style.display = 'block';
+  statusCard.style.display = 'none';
+});
+</script>
+</body>
+</html>

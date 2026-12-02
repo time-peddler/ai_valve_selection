@@ -1,0 +1,43 @@
+# ===== 核心依赖 =====
+pydantic>=2.0
+python-dotenv>=1.0
+
+# ===== Web 服务 =====
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+
+# ===== LLM 接口 (OpenAI 兼容) =====
+openai>=1.30
+
+# ===== 文档提取 =====
+# Excel (.xlsx)
+openpyxl>=3.1
+# Excel 老格式 (.xls, openpyxl 不支持)
+xlrd>=2.0
+
+# PDF - 轻量文本提取 (首选)
+pdfplumber>=0.10
+
+# PDF - 页面渲染为图像 (供 OCR 使用)
+PyMuPDF>=1.24
+
+# PDF - 复杂布局/扫描件 (备用，较重)
+# 安装: pip install "unstructured[pdf]"
+# 需要系统依赖: tesseract-ocr, poppler-utils
+unstructured[pdf]>=0.13
+
+# ===== 重型 OCR / 文档解析引擎 (默认安装) =====
+# PaddleOCR (中文OCR最佳，CPU 版；如需 GPU 请换 paddlepaddle-gpu)
+paddlepaddle>=2.6
+paddleocr>=2.7
+
+# Docling (结构化文档理解)
+docling>=2.0
+
+# MinerU (复杂PDF解析)
+magic-pdf>=0.7
+
+# ===== 工具 =====
+# 命令行美化 (可选)
+rich>=13.0
